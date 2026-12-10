@@ -541,6 +541,39 @@ func startLlamaServer(launch llamaServerLaunchConfig, out io.Writer) (cmd *exec.
 	// /api/experimental/kv/{save,restore}).
 	if dir := envconfig.SlotSavePath(); dir != "" {
 		params = append(params, "--slot-save-path", dir)
+
+		// Cap retained cache files (0 = unlimited, the llama-server default).
+		if n := envconfig.SlotSaveMaxCount(); n > 0 {
+			params = append(params, "--slot-save-max-count", strconv.Itoa(int(n)))
+		}
+
+		// Cap total cache size in MB (0 = unlimited).
+		if mb := envconfig.SlotSaveMaxMB(); mb > 0 {
+			params = append(params, "--slot-save-max-mb", strconv.FormatUint(mb, 10))
+		}
+
+		// Auto disk cache: automatically save/restore KV to disk across
+		// requests without requiring explicit API calls. This enables
+		// transparent prompt prefix reuse even across restarts.
+		if envconfig.SlotSaveAuto() {
+			params = append(params, "--slot-save-auto")
+		}
+
+		// Block size for auto disk cache index hashing (0 = llama-server default of 256).
+		if b := envconfig.SlotSaveBlock(); b > 0 {
+			params = append(params, "--slot-save-block", strconv.Itoa(int(b)))
+		}
+	}
+
+	// Opt-in MoE expert offload (fork): when OLLAMA_CPU_MOE is true, offload
+	// all MoE expert weights to system RAM. When OLLAMA_N_CPU_MOE is set,
+	// offload only the first N layers' MoE experts. These free VRAM while
+	// keeping attention, embeddings, and KV cache on GPU. Only meaningful for
+	// Mixture-of-Experts models; ignored by llama-server for dense models.
+	if envconfig.CpuMoe() {
+		params = append(params, "--cpu-moe")
+	} else if n := envconfig.NCpuMoe(); n > 0 {
+		params = append(params, "--n-cpu-moe", strconv.Itoa(int(n)))
 	}
 
 	// Set up library paths for GPU backend discovery
