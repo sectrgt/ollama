@@ -70,6 +70,21 @@ DRAFT ./assistant
 	assert.Contains(t, modelfile.String(), "DRAFT ./assistant")
 }
 
+func TestParseFileProjector(t *testing.T) {
+	modelfile, err := ParseFile(strings.NewReader(`
+FROM base
+PROJECTOR ./mmproj-BF16.gguf
+`))
+	require.NoError(t, err)
+
+	expectedCommands := []Command{
+		{Name: "model", Args: "base"},
+		{Name: "projector", Args: "./mmproj-BF16.gguf"},
+	}
+	assert.Equal(t, expectedCommands, modelfile.Commands)
+	assert.Contains(t, modelfile.String(), "PROJECTOR ./mmproj-BF16.gguf")
+}
+
 func TestCreateRequestDraftFiles(t *testing.T) {
 	dir := t.TempDir()
 	draft := filepath.Join(dir, "draft.gguf")
