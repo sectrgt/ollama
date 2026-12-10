@@ -1081,6 +1081,8 @@ func NewLlamaServerRunner(
 		"glmocr":          true,
 		"llama4":          true,
 		"nemotron_h_omni": true,
+		"qwen4":           true,  // Qwen4 text models can accept external mmproj projectors
+		"qwen4exp":        true,  // Qwen4-Exp (MTP/SSM) text models can accept external mmproj projectors
 		// Add entries as llama/compat grows clip handlers.
 	}
 	if len(projectors) == 0 &&

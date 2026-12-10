@@ -104,6 +104,10 @@ func (s *Server) CreateHandler(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if err := validateCreateFiles(r.ProjectorFiles); err != nil {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 	if len(r.Adapters) > 0 {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": errAdaptersUnsupported.Error()})
 		return
@@ -296,6 +300,16 @@ func (s *Server) CreateHandler(c *gin.Context) {
 
 		if len(draftLayers) > 0 {
 			baseLayers = append(baseLayers, draftLayers...)
+		}
+
+		// Process projector files (from PROJECTOR Modelfile instruction)
+		if len(r.ProjectorFiles) > 0 {
+			projectorLayers, err := convertModelFromFilesWithMediaType(reqCtx, r.ProjectorFiles, "application/vnd.ollama.image.projector", false, fn)
+			if err != nil {
+				send(gin.H{"error": fmt.Sprintf("projector: %s", err.Error()), "status": http.StatusBadRequest})
+				return
+			}
+			baseLayers = append(baseLayers, projectorLayers...)
 		}
 
 		// Info is not currently exposed by Modelfiles, but allows overriding various
