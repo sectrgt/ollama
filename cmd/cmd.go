@@ -441,12 +441,26 @@ func CreateHandler(cmd *cobra.Command, args []string) error {
 		})
 	}
 
+	projectorFiles := syncmap.NewSyncMap[string, string]()
+	projectorFileNames := createRequestFileNames(req.ProjectorFiles)
+	for f, digest := range req.ProjectorFiles {
+		g.Go(func() error {
+			if _, err := createBlob(cmd, client, f, digest, p, local); err != nil {
+				return err
+			}
+
+			projectorFiles.Store(projectorFileNames[f], digest)
+			return nil
+		})
+	}
+
 	if err := g.Wait(); err != nil {
 		return err
 	}
 
 	req.Files = files.Items()
 	req.DraftFiles = draftFiles.Items()
+	req.ProjectorFiles = projectorFiles.Items()
 
 	bars := make(map[string]*progress.Bar)
 	fn := func(resp api.ProgressResponse) error {

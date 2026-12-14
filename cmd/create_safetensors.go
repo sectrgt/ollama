@@ -83,6 +83,8 @@ func configFromModelfile(modelfile *parser.Modelfile) (string, *modelfileConfig,
 			mfConfig.Requires = strings.TrimPrefix(requires, "v")
 		case "adapter":
 			return "", nil, errAdaptersUnsupported
+		case "projector":
+			// Projector files are handled by CreateRequest; skip in configFromModelfile
 		case "message":
 			role, content, _ := strings.Cut(cmd.Args, ": ")
 			mfConfig.Messages = append(mfConfig.Messages, api.Message{Role: role, Content: content})
