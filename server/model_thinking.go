@@ -58,6 +58,37 @@ var legacyThinking = map[string]model.Thinking{
 	"sha256:966de95ca8a62200913e3f8bfbf84c8494536f1b94b49166851e76644e966396": {Values: []any{false}, Default: false},
 }
 
+// archThinkingDescriptors provides thinking descriptors for architectures that
+// lack an explicit renderer but have thinking in their capabilities. The values
+// are derived from each architecture's GGUF chat template parameters and
+// verified at runtime. This allows /api/show to advertise the correct thinking
+// levels so downstream consumers (e.g. OpenClaw) can build a thinkingLevelMap.
+var archThinkingDescriptors = map[string]model.Thinking{
+	// Qwen3.5 MoE: binary on/off (enable_thinking in template, no effort levels)
+	"qwen35moe": {Values: []any{false, true}, Default: true},
+	// Qwen3.5 dense (Qwen3.8 27B): enable_thinking + reasoning_effort in (xhigh, medium, low)
+	"qwen35": {Values: []any{false, "low", "medium", "xhigh"}, Default: "xhigh"},
+	// Qwen4 exp: off, low, high, xhigh (from template's reasoning_effort validation)
+	"qwen4exp": {Values: []any{false, "low", "high", "xhigh"}, Default: "high"},
+	// GLM-5 DSA (GLM-5.2/5.3): false, high, max (template maps reasoning_effort to high or max)
+	"glm-dsa": {Values: []any{false, "high", "max"}, Default: "max"},
+	// GLM-5 Next (GLM-5.3 Flash): false, low, high, max (template accepts low/high, defaults to max)
+	"glm5next":  {Values: []any{false, "low", "high", "max"}, Default: "max"},
+	"glm5-next": {Values: []any{false, "low", "high", "max"}, Default: "max"},
+	// DeepSeek-R1: always-on thinking (no enable_thinking in template)
+	"deepseek2": {Values: []any{true}, Default: true},
+	// DeepSeek-R1 distill on llama: always-on thinking (no thinking controls in template)
+	"llama": {Values: []any{true}, Default: true},
+	// DeepSeek-R1 distill on qwen2: always-on thinking (no thinking controls in template)
+	"qwen2": {Values: []any{true}, Default: true},
+	// DeepSeek-V4 Flash: enable_thinking + reasoning_effort with max support
+	"deepseek4": {Values: []any{false, "low", "medium", "high", "max"}, Default: "max"},
+	// DeepSeek-V4.1 Flash: thinking_mode chat/thinking + reasoning_effort low/medium/high/max
+	"deepseek41": {Values: []any{false, "low", "medium", "high", "max"}, Default: "high"},
+	// GPT-OSS: reasoning_effort defaults to medium, no validation
+	"gpt-oss": {Values: []any{false, "low", "medium", "high"}, Default: "medium"},
+}
+
 // Thinking returns the effective local serving contract. Remote models obtain
 // their current contract from the remote show response.
 func (m *Model) Thinking() *model.Thinking {
@@ -89,6 +120,15 @@ func (m *Model) Thinking() *model.Thinking {
 	if shouldUseGoTemplate(m) {
 		if thinking, ok := legacyThinking[m.templateDigest]; ok {
 			return thinking.Clone()
+		}
+	}
+	// Architecture-based fallback: when no renderer or legacy template applies,
+	// check if the model's GGUF architecture has a known thinking descriptor.
+	// This makes /api/show advertise the correct thinking levels for models
+	// that lack an explicit RENDERER instruction but do have thinking capability.
+	if slices.Contains(m.Capabilities(), model.CapabilityThinking) {
+		if desc, ok := archThinkingDescriptors[m.Config.ModelFamily]; ok {
+			return &desc
 		}
 	}
 	return nil
